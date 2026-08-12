@@ -1,8 +1,67 @@
-# Responses API Agent
+# PyMentor — Python Teaching Agent
 
-This template defines a conversational agent app. The app comes with a built-in chat UI, but also exposes an API endpoint for invoking the agent so that you can serve your UI elsewhere (e.g. on your website or in a mobile app).
+This template demonstrates a **teaching agent** that helps beginners learn Python programming. PyMentor is a warm, patient coding companion with built-in code execution capabilities and a specialized code review assistant.
 
-The agent in this template implements the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses) interface. It ships with a sample `get_current_time` tool. The agent code includes commented-out examples showing how to connect to [Databricks MCP servers](https://docs.databricks.com/aws/en/generative-ai/agent-framework/agent-tool) (including the built-in code interpreter, Vector Search, Genie, and UC functions). You can customize agent code and test it via the API or UI.
+## What is PyMentor?
+
+**PyMentor** is a production-ready demo agent that showcases key patterns for building Databricks agents:
+
+- **Persona & Instructions**: A warm, Socratic teaching style that guides learners
+- **Code Interpreter Tool**: Safe, sandboxed Python code execution via `run_python()`
+- **Subagent Handoff**: Delegates code reviews to a specialized `CodeReviewMentor` agent
+- **Guardrails**: Blocks dangerous imports and enforces execution timeouts
+- **Evaluation Dataset**: Python-teaching scenarios for quality assessment
+- **Unit Tests & CI**: Comprehensive test coverage with automated quality gates
+
+## Key Features
+
+### 🔒 Safe Code Execution
+
+The `run_python()` tool provides a **sandboxed code interpreter** that:
+- Executes Python code with a restricted set of safe built-in functions
+- Blocks dangerous imports (`os`, `sys`, `subprocess`, `socket`, etc.)
+- Enforces a timeout (default 5s) to prevent infinite loops
+- Captures stdout and returns results or error messages
+- Never executes code in the server's process namespace
+
+### 👥 Subagent Handoff
+
+When learners ask for code review, PyMentor hands off to **CodeReviewMentor**, a specialized subagent that:
+- Provides constructive feedback for beginners
+- Praises what works before suggesting improvements
+- Shows improved code with explanations
+- Maintains an encouraging, educational tone
+
+### 📊 Evaluation & Testing
+
+- **Evaluation dataset** with Python-teaching scenarios (see `agent_server/evaluate_agent.py`)
+- **Unit tests** covering code execution, security, and agent behavior (see `tests/`)
+- **CI quality gates** with ruff (linting/formatting), mypy (type checking), and pytest (see `.github/workflows/ci.yml`)
+
+## Running Locally
+
+The agent works **without requiring a live Databricks workspace connection** for basic testing:
+
+```bash
+# Install dependencies
+uv sync
+
+# Run tests
+uv run pytest
+
+# Start the agent server
+uv run start-app
+```
+
+Query the agent at http://localhost:8000 or via API:
+
+```bash
+curl -X POST http://localhost:8000/invocations \
+  -H "Content-Type: application/json" \
+  -d '{ "input": [{ "role": "user", "content": "Teach me about while loops" }] }'
+```
+
+The agent in this template implements the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses) interface. The agent code includes commented-out examples showing how to connect to [Databricks MCP servers](https://docs.databricks.com/aws/en/generative-ai/agent-framework/agent-tool) (including the built-in code interpreter, Vector Search, Genie, and UC functions). You can customize agent code and test it via the API or UI.
 
 The agent input and output format are defined by MLflow's ResponsesAgent interface, which closely follows the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses) interface. See [the MLflow docs](https://mlflow.org/docs/latest/genai/flavors/responses-agent-intro/) for input and output formats for streaming and non-streaming requests, tracing requirements, and other agent authoring details.
 

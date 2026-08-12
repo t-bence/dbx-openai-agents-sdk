@@ -1,5 +1,30 @@
 # Agent Development Guide
 
+## PyMentor: The Demo Teaching Agent
+
+This template showcases **PyMentor**, a production-ready demo agent that teaches Python to beginners. PyMentor demonstrates key patterns for building Databricks agents:
+
+**Key Features:**
+- **Persona**: Warm, Socratic teaching style with clear instructions
+- **Code Interpreter**: `run_python()` tool that safely executes Python code in a sandbox
+  - Whitelisted safe built-in functions only
+  - Blocks dangerous imports (os, sys, subprocess, socket, etc.)
+  - Timeout (default 5s) to prevent infinite loops
+  - Never executes in server's process namespace
+- **Subagent Handoff**: `CodeReviewMentor` subagent provides constructive code reviews
+- **Guardrails**: Security restrictions on code execution
+- **Evaluation**: Python-teaching test cases in `evaluate_agent.py`
+- **Tests**: Comprehensive unit tests in `tests/` directory
+- **CI Quality Gates**: Automated ruff, mypy, and pytest checks
+
+**Files Modified:**
+- `agent_server/agent.py` — PyMentor agent with `run_python` tool and CodeReviewMentor handoff
+- `agent_server/evaluate_agent.py` — Python-teaching evaluation scenarios
+- `tests/` — Unit tests for agent, tools, and utils
+- `.github/workflows/ci.yml` — CI pipeline with quality gates
+
+The agent works locally without requiring Databricks workspace access for basic testing. See README.md for usage examples.
+
 ## MANDATORY First Actions
 
 **Ask the user interactively:**

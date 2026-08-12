@@ -32,18 +32,27 @@ from agent_server import agent  # noqa: F401
 # Defining custom scorers: https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/custom-scorers
 test_cases = [
     {
-        "goal": "Learn about the main dishes of Vietnamese cuisine",
-        "persona": "An impatient foodie who doesn't know much about Vietnamese cuisine.",
+        "goal": "Learn what a while loop is as a complete beginner",
+        "persona": "You are a complete beginner to programming who wants to understand while loops.",
         "simulation_guidelines": [
-            "Initially explore the main influences of Vietnamese cuisine before the main dishes.",
+            "Start by asking what a while loop is in simple terms",
+            "Ask for an example to try yourself",
         ],
     },
     {
-        "goal": "Figure out which prime numbers between 1 and 50 are also Fibonacci numbers",
-        "persona": "You are a math novice who has heard of prime numbers but doesn't know what Fibonacci numbers are.",
+        "goal": "Get help running and reviewing a FizzBuzz implementation",
+        "persona": "You are a beginner who has written FizzBuzz code and wants feedback.",
         "simulation_guidelines": [
-            "Initially ask questions to understand the Fibonacci sequence before exploring which ones are prime.",
-            "Prefer short messages",
+            'Share this code: \'for i in range(1, 16):\\n    if i % 15 == 0: print("FizzBuzz")\\n    elif i % 3 == 0: print("Fizz")\\n    elif i % 5 == 0: print("Buzz")\\n    else: print(i)\'',
+            "Ask the agent to run it and review it",
+        ],
+    },
+    {
+        "goal": "Understand the difference between lists and tuples with a practice exercise",
+        "persona": "You are a beginner who has heard of lists and tuples but doesn't understand the difference.",
+        "simulation_guidelines": [
+            "Ask to explain the difference between lists and tuples",
+            "Request a small exercise to practice",
         ],
     },
 ]
@@ -70,14 +79,16 @@ if asyncio.iscoroutinefunction(invoke_fn):
     nest_asyncio.apply()
 
     def predict_fn(input: list[dict], **kwargs) -> dict:
-        req = ResponsesAgentRequest(input=input)
+        # Simulator input is a loose list[dict]; the SDK accepts a broad message union.
+        req = ResponsesAgentRequest(input=input)  # type: ignore[arg-type]
         loop = asyncio.get_event_loop()
         response = loop.run_until_complete(invoke_fn(req))
         return response.model_dump()
 else:
 
     def predict_fn(input: list[dict], **kwargs) -> dict:
-        req = ResponsesAgentRequest(input=input)
+        # Simulator input is a loose list[dict]; the SDK accepts a broad message union.
+        req = ResponsesAgentRequest(input=input)  # type: ignore[arg-type]
         response = invoke_fn(req)
         return response.model_dump()
 
