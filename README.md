@@ -1,8 +1,69 @@
-# Responses API Agent
+# PyMentor — Python Teaching Agent
 
-This template defines a conversational agent app. The app comes with a built-in chat UI, but also exposes an API endpoint for invoking the agent so that you can serve your UI elsewhere (e.g. on your website or in a mobile app).
+This template demonstrates a **teaching agent** that helps beginners learn Python programming. PyMentor is a warm, patient coding companion with native code execution via Databricks.
 
-The agent in this template implements the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses) interface. It ships with a sample `get_current_time` tool. The agent code includes commented-out examples showing how to connect to [Databricks MCP servers](https://docs.databricks.com/aws/en/generative-ai/agent-framework/agent-tool) (including the built-in code interpreter, Vector Search, Genie, and UC functions). You can customize agent code and test it via the API or UI.
+## What is PyMentor?
+
+**PyMentor** is a production-ready demo agent that showcases key patterns for building Databricks agents:
+
+- **Persona & Instructions**: A warm, Socratic teaching style that guides learners
+- **Native Code Interpreter**: Python execution via Databricks's built-in
+  `system.ai.python_exec` UC function, exposed through the Databricks MCP
+- **Single Agent**: One agent with a clear persona — code review is folded into its
+  instructions, no subagent handoffs
+- **Evaluation Dataset**: Python-teaching scenarios for quality assessment
+- **Unit Tests & CI**: Comprehensive test coverage with automated quality gates
+
+## Key Features
+
+### 🔒 Native Code Execution
+
+PyMentor runs learner code with Databricks's **Unity Catalog `system.ai.python_exec`**
+function, exposed as an MCP tool via the `system.ai` UC-function MCP server
+(`/api/2.0/mcp/functions/system/ai`). No local sandbox is re-implemented — execution
+happens natively in Databricks under the app's service principal (granted `EXECUTE`
+in `databricks.yml`).
+
+### 👥 One Agent, Clear Persona
+
+PyMentor is deliberately a **single agent** (no subagent handoffs). When a learner
+shares code it:
+- Runs it with `system.ai.python_exec` to show real results
+- Reviews the code itself with beginner-friendly, constructive feedback
+- Celebrates attempts and helps the learner grow
+
+### 📊 Evaluation & Testing
+
+- **Evaluation dataset** with Python-teaching scenarios (see `agent_server/evaluate_agent.py`)
+- **Unit tests** covering code execution, security, and agent behavior (see `tests/`)
+- **CI quality gates** with ruff (linting/formatting), mypy (type checking), and pytest (see `.github/workflows/ci.yml`)
+
+## Running Locally
+
+The unit tests and agent construction run **without a live Databricks connection**
+(the MCP server that provides `system.ai.python_exec` is connected only at request time).
+Running the full agent against real data requires a Databricks workspace + auth:
+
+```bash
+# Install dependencies
+uv sync
+
+# Run tests (no Databricks needed)
+uv run pytest
+
+# Start the agent server (needs Databricks auth for the code-interpreter MCP)
+uv run start-app
+```
+
+Query the agent at http://localhost:8000 or via API:
+
+```bash
+curl -X POST http://localhost:8000/invocations \
+  -H "Content-Type: application/json" \
+  -d '{ "input": [{ "role": "user", "content": "Teach me about while loops" }] }'
+```
+
+The agent in this template implements the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses) interface. The agent code includes commented-out examples showing how to connect to [Databricks MCP servers](https://docs.databricks.com/aws/en/generative-ai/agent-framework/agent-tool) (including the built-in code interpreter, Vector Search, Genie, and UC functions). You can customize agent code and test it via the API or UI.
 
 The agent input and output format are defined by MLflow's ResponsesAgent interface, which closely follows the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses) interface. See [the MLflow docs](https://mlflow.org/docs/latest/genai/flavors/responses-agent-intro/) for input and output formats for streaming and non-streaming requests, tracing requirements, and other agent authoring details.
 

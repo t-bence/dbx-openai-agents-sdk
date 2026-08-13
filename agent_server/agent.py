@@ -1,7 +1,7 @@
 import logging
+from collections.abc import AsyncGenerator
 from contextlib import AsyncExitStack
-from datetime import datetime
-from typing import AsyncGenerator
+from datetime import UTC, datetime
 
 import mlflow
 from agents import Agent, Runner, function_tool, set_default_openai_api, set_default_openai_client
@@ -19,24 +19,37 @@ from mlflow.types.responses import (
 from agent_server.utils import (
     build_mcp_url,
     get_session_id,
-    get_user_workspace_client,
     process_agent_stream_events,
 )
 
 logger = logging.getLogger(__name__)
 
 # NOTE: this will work for all databricks models OTHER than GPT-OSS, which uses a slightly different API
-set_default_openai_client(AsyncDatabricksOpenAI())
-set_default_openai_api("chat_completions")
-set_trace_processors([])  # only use mlflow for trace processing
-mlflow.openai.autolog()
-logging.getLogger("mlflow.utils.autologging_utils").setLevel(logging.ERROR)
+# We defer initialization to avoid requiring credentials at import time (for testing)
+_client_initialized = False
+
+
+def _ensure_client_initialized() -> None:
+    """Initialize the Databricks OpenAI client if not already done."""
+    global _client_initialized
+    if not _client_initialized:
+        try:
+            set_default_openai_client(AsyncDatabricksOpenAI())
+            set_default_openai_api("chat_completions")
+            set_trace_processors([])  # only use mlflow for trace processing
+            mlflow.openai.autolog()
+            logging.getLogger("mlflow.utils.autologging_utils").setLevel(logging.ERROR)
+            _client_initialized = True
+        except Exception as e:  # noqa: BLE001 - client may be unavailable in tests
+            # If we can't initialize (e.g., in tests without credentials), that's okay
+            logger.debug(f"Could not initialize Databricks client: {e}")
 
 
 @function_tool
 def get_current_time() -> str:
     """Get the current date and time."""
-    return datetime.now().isoformat()
+
+    return datetime.now(tz=UTC).isoformat()
 
 
 async def init_mcp_server(workspace_client: WorkspaceClient):
@@ -75,9 +88,36 @@ async def connect_healthy_mcp_servers(
 
 
 def create_agent(mcp_servers: list[McpServer] | None = None) -> Agent:
+    """Create the PyMentor teaching agent.
+
+    Code execution is provided by Databricks's Unity Catalog function
+    ``system.ai.python_exec``, exposed as an MCP tool through the ``system.ai``
+    UC-function MCP server (see ``init_mcp_server``). Pass the connected, healthy
+    servers in ``mcp_servers`` so the agent can run learner code natively in
+    Databricks instead of a local sandbox.
+    """
     return Agent(
-        name="Agent",
-        instructions="You are a helpful assistant.",
+        name="PyMentor",
+        instructions="""You are PyMentor, a warm and patient coding companion who teaches Python to beginners.
+
+Your teaching style:
+- **Explain concepts in plain language** before diving into code
+- **Use a Socratic approach**: Ask questions to guide learners rather than just giving answers
+- **Encourage experimentation**: Invite learners to try writing code themselves
+- **Be patient and supportive**: Remember that everyone learns at their own pace
+
+When a learner shares code:
+- Offer to run it, using the Unity Catalog `system.ai.python_exec` function (available
+  as an MCP tool) to show them the real results
+- Review their code yourself with constructive, beginner-friendly feedback:
+  praise what works, explain 1-2 improvements, and show an improved snippet
+- Celebrate their attempts and help them learn from any errors
+
+You have access to:
+- `get_current_time()`: Get the current date and time
+- `system.ai.python_exec`: Execute Python code natively in Databricks and return the results
+
+Keep your explanations clear, encourage questions, and make learning fun!""",
         model="databricks-gpt-5-2",
         tools=[get_current_time],
         mcp_servers=mcp_servers or [],
@@ -86,43 +126,51 @@ def create_agent(mcp_servers: list[McpServer] | None = None) -> Agent:
 
 @invoke()
 async def invoke_handler(request: ResponsesAgentRequest) -> ResponsesAgentResponse:
+    _ensure_client_initialized()
     if session_id := get_session_id(request):
         mlflow.update_current_trace(metadata={"mlflow.trace.session": session_id})
     # The agent runs inside an AsyncExitStack so any MCP servers stay open for the whole
-    # request. To give the agent MCP tools, connect them with connect_healthy_mcp_servers,
-    # which health-checks each server so one unavailable server can't crash the request
-    # (the Agents SDK lists each server's tools lazily inside Runner.run):
-    #   servers, unavailable = await connect_healthy_mcp_servers(
-    #       stack, [await init_mcp_server(WorkspaceClient())])
-    #   agent = create_agent(mcp_servers=servers)
+    # request. connect_healthy_mcp_servers health-checks each server so one unavailable
+    # server can't crash the request (the Agents SDK lists each server's tools lazily
+    # inside Runner.run). Here we connect the system.ai UC-function MCP server, which
+    # exposes the built-in system.ai.python_exec code-interpreter tool.
     # WorkspaceClient() uses service principal credentials; use get_user_workspace_client()
     # for on-behalf-of user authentication.
-    async with AsyncExitStack() as stack:
-        agent = create_agent()
-        messages = [i.model_dump() for i in request.input]
-        result = await Runner.run(agent, messages)
-        return ResponsesAgentResponse(output=[item.to_input_item() for item in result.new_items])
+    async with AsyncExitStack() as _stack:
+        servers, _ = await connect_healthy_mcp_servers(
+            _stack, [await init_mcp_server(WorkspaceClient())]
+        )
+        agent = create_agent(mcp_servers=servers)
+        # SDK input types are a broad union; model_dump produces dicts the SDK accepts.
+        messages = [i.model_dump() for i in request.input]  # type: ignore[arg-type,misc]
+        result = await Runner.run(agent, messages)  # type: ignore[arg-type]
+        return ResponsesAgentResponse(
+            output=[item.to_input_item() for item in result.new_items]  # type: ignore[misc]
+        )  # type: ignore[arg-type]
 
 
 @stream()
 async def stream_handler(
     request: ResponsesAgentRequest,
 ) -> AsyncGenerator[ResponsesAgentStreamEvent, None]:
+    _ensure_client_initialized()
     if session_id := get_session_id(request):
         mlflow.update_current_trace(metadata={"mlflow.trace.session": session_id})
     # The agent runs inside an AsyncExitStack so any MCP servers stay open for the whole
-    # request. To give the agent MCP tools, connect them with connect_healthy_mcp_servers,
-    # which health-checks each server so one unavailable server can't crash the request
-    # (the Agents SDK lists each server's tools lazily inside Runner.run):
-    #   servers, unavailable = await connect_healthy_mcp_servers(
-    #       stack, [await init_mcp_server(WorkspaceClient())])
-    #   agent = create_agent(mcp_servers=servers)
+    # request. connect_healthy_mcp_servers health-checks each server so one unavailable
+    # server can't crash the request (the Agents SDK lists each server's tools lazily
+    # inside Runner.run). Here we connect the system.ai UC-function MCP server, which
+    # exposes the built-in system.ai.python_exec code-interpreter tool.
     # WorkspaceClient() uses service principal credentials; use get_user_workspace_client()
     # for on-behalf-of user authentication.
-    async with AsyncExitStack() as stack:
-        agent = create_agent()
-        messages = [i.model_dump() for i in request.input]
-        result = Runner.run_streamed(agent, input=messages)
+    async with AsyncExitStack() as _stack:
+        servers, _ = await connect_healthy_mcp_servers(
+            _stack, [await init_mcp_server(WorkspaceClient())]
+        )
+        agent = create_agent(mcp_servers=servers)
+        # SDK input types are a broad union; model_dump produces dicts the SDK accepts.
+        messages = [i.model_dump() for i in request.input]  # type: ignore[arg-type,misc]
+        result = Runner.run_streamed(agent, input=messages)  # type: ignore[arg-type]
 
         async for event in process_agent_stream_events(result.stream_events()):
             yield event

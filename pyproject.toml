@@ -25,7 +25,9 @@ build-backend = "hatchling.build"
 [dependency-groups]
 dev = [
     "hatchling>=1.28.0",
+    "mypy>=1.18.0",
     "pytest>=9.0.2",
+    "ruff>=0.14.0",
 ]
 
 setup = [
@@ -34,6 +36,33 @@ setup = [
 
 [tool.uv]
 default-groups = ["dev", "setup"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = true
+
+[tool.ruff]
+line-length = 100
+
+# These are Databricks template scaffold files (scripts/, .claude/ skills) that we
+# don't maintain as part of the PyMentor agent. They ship with the template and are
+# intentionally excluded from lint/format gates so they aren't reformatted/corrected
+# wholesale (which would pollute the diff). Everything under agent_server/, tests/
+# IS linted and formatted.
+[tool.ruff.lint.per-file-ignores]
+"scripts/**" = ["ALL"]
+".claude/**" = ["ALL"]
+"app.yaml" = ["ALL"]
+"databricks.yml" = ["ALL"]
+
+[tool.ruff.format]
+# Keep the template's scaffold formatting untouched; format only what we maintain.
+exclude = ["scripts/**", ".claude/**"]
 
 
 [project.scripts]
