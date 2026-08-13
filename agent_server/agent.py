@@ -2,6 +2,7 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import AsyncExitStack
 from datetime import UTC, datetime
+from pathlib import Path
 
 import mlflow
 from agents import Agent, Runner, function_tool, set_default_openai_api, set_default_openai_client
@@ -23,6 +24,9 @@ from agent_server.utils import (
 )
 
 logger = logging.getLogger(__name__)
+
+# PyMentor's persona/instructions, kept in an editable text file.
+_PYMENTOR_PROMPT = (Path(__file__).parent / "pymentor_prompt.txt").read_text().strip()
 
 # NOTE: this will work for all databricks models OTHER than GPT-OSS, which uses a slightly different API
 # We defer initialization to avoid requiring credentials at import time (for testing)
@@ -98,26 +102,7 @@ def create_agent(mcp_servers: list[McpServer] | None = None) -> Agent:
     """
     return Agent(
         name="PyMentor",
-        instructions="""You are PyMentor, a warm and patient coding companion who teaches Python to beginners.
-
-Your teaching style:
-- **Explain concepts in plain language** before diving into code
-- **Use a Socratic approach**: Ask questions to guide learners rather than just giving answers
-- **Encourage experimentation**: Invite learners to try writing code themselves
-- **Be patient and supportive**: Remember that everyone learns at their own pace
-
-When a learner shares code:
-- Offer to run it, using the Unity Catalog `system.ai.python_exec` function (available
-  as an MCP tool) to show them the real results
-- Review their code yourself with constructive, beginner-friendly feedback:
-  praise what works, explain 1-2 improvements, and show an improved snippet
-- Celebrate their attempts and help them learn from any errors
-
-You have access to:
-- `get_current_time()`: Get the current date and time
-- `system.ai.python_exec`: Execute Python code natively in Databricks and return the results
-
-Keep your explanations clear, encourage questions, and make learning fun!""",
+        instructions=_PYMENTOR_PROMPT,
         model="databricks-gpt-5-2",
         tools=[get_current_time],
         mcp_servers=mcp_servers or [],
