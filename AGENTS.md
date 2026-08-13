@@ -10,7 +10,7 @@ This template showcases **PyMentor**, a production-ready demo agent that teaches
   exposed via the `system.ai` UC-function MCP server (`/api/2.0/mcp/functions/system/ai`)
   - No local sandbox — execution runs natively in Databricks
   - App is granted `EXECUTE` on the function in `databricks.yml`
-- **Subagent Handoff**: `CodeReviewMentor` subagent provides constructive code reviews
+- **Single Agent**: one agent, clear persona; code review is folded into its instructions
 - **Evaluation**: Python-teaching test cases in `evaluate_agent.py`
 - **Tests**: Unit tests in `tests/` (agent construction + utils; no live Databricks needed)
 - **CI Quality Gates**: Automated ruff, mypy, and pytest checks

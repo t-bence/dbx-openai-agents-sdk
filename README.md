@@ -1,6 +1,6 @@
 # PyMentor — Python Teaching Agent
 
-This template demonstrates a **teaching agent** that helps beginners learn Python programming. PyMentor is a warm, patient coding companion with built-in code execution capabilities and a specialized code review assistant.
+This template demonstrates a **teaching agent** that helps beginners learn Python programming. PyMentor is a warm, patient coding companion with native code execution via Databricks.
 
 ## What is PyMentor?
 
@@ -9,7 +9,8 @@ This template demonstrates a **teaching agent** that helps beginners learn Pytho
 - **Persona & Instructions**: A warm, Socratic teaching style that guides learners
 - **Native Code Interpreter**: Python execution via Databricks's built-in
   `system.ai.python_exec` UC function, exposed through the Databricks MCP
-- **Subagent Handoff**: Delegates code reviews to a specialized `CodeReviewMentor` agent
+- **Single Agent**: One agent with a clear persona — code review is folded into its
+  instructions, no subagent handoffs
 - **Evaluation Dataset**: Python-teaching scenarios for quality assessment
 - **Unit Tests & CI**: Comprehensive test coverage with automated quality gates
 
@@ -23,13 +24,13 @@ function, exposed as an MCP tool via the `system.ai` UC-function MCP server
 happens natively in Databricks under the app's service principal (granted `EXECUTE`
 in `databricks.yml`).
 
-### 👥 Subagent Handoff
+### 👥 One Agent, Clear Persona
 
-When learners ask for code review, PyMentor hands off to **CodeReviewMentor**, a specialized subagent that:
-- Provides constructive feedback for beginners
-- Praises what works before suggesting improvements
-- Shows improved code with explanations
-- Maintains an encouraging, educational tone
+PyMentor is deliberately a **single agent** (no subagent handoffs). When a learner
+shares code it:
+- Runs it with `system.ai.python_exec` to show real results
+- Reviews the code itself with beginner-friendly, constructive feedback
+- Celebrates attempts and helps the learner grow
 
 ### 📊 Evaluation & Testing
 
