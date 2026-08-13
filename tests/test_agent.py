@@ -1,38 +1,36 @@
-"""Test suite for the PyMentor agent."""
+"""Test suite for the PyMentor agent.
 
-from agent_server.agent import create_agent, create_code_review_mentor
-from agent_server.code_interpreter import run_python
+These tests exercise agent construction and the (pure) helper functions. They
+run with NO live Databricks connection — the UC-function MCP server (system.ai
+python_exec) is connected only at request time, not at import/construction.
+"""
+
+import asyncio
+
+from agent_server.agent import create_agent, create_code_review_mentor, init_mcp_server
 
 
 def test_create_agent_returns_agent_with_correct_name():
-    """Test that create_agent returns an agent named PyMentor."""
+    """create_agent returns an agent named PyMentor."""
     agent = create_agent()
     assert agent.name == "PyMentor"
 
 
-def test_create_agent_has_tools():
-    """Test that create_agent returns an agent with tools."""
-    agent = create_agent()
-    assert agent.tools is not None
-    assert len(agent.tools) > 0
-
-
-def test_create_agent_has_run_python_tool():
-    """Test that create_agent includes the run_python tool."""
-    agent = create_agent()
-    tool_names = [getattr(tool, "name", "") for tool in agent.tools]
-    assert "run_python" in tool_names
-
-
 def test_create_agent_has_get_current_time_tool():
-    """Test that create_agent includes the get_current_time tool."""
+    """create_agent includes the get_current_time tool."""
     agent = create_agent()
     tool_names = [getattr(tool, "name", "") for tool in agent.tools]
     assert "get_current_time" in tool_names
 
 
+def test_create_agent_accepts_mcp_servers():
+    """create_agent forwards MCP servers into the agent."""
+    agent = create_agent(mcp_servers=[])
+    assert agent.mcp_servers is not None
+
+
 def test_create_agent_has_code_review_handoff():
-    """Test that create_agent includes the CodeReviewMentor handoff."""
+    """create_agent includes the CodeReviewMentor handoff."""
     agent = create_agent()
     assert agent.handoffs is not None
     assert len(agent.handoffs) > 0
@@ -41,50 +39,49 @@ def test_create_agent_has_code_review_handoff():
 
 
 def test_create_code_review_mentor_returns_agent():
-    """Test that create_code_review_mentor returns an agent."""
+    """create_code_review_mentor returns an agent."""
     mentor = create_code_review_mentor()
     assert mentor.name == "CodeReviewMentor"
 
 
 def test_create_code_review_mentor_has_instructions():
-    """Test that CodeReviewMentor has appropriate instructions."""
+    """CodeReviewMentor has review/feedback-oriented instructions."""
     mentor = create_code_review_mentor()
-    assert mentor.instructions is not None
-    assert len(mentor.instructions) > 0
-    # Check for key phrases in instructions
+    assert mentor.instructions and len(mentor.instructions) > 0
     instructions_lower = mentor.instructions.lower()
     assert "review" in instructions_lower or "feedback" in instructions_lower
 
 
-def test_run_python_returns_string():
-    """Test that run_python returns a string result."""
-    result = run_python("print('Hello')")
-    assert isinstance(result, str)
-
-
-def test_run_python_executes_simple_code():
-    """Test that run_python can execute simple code."""
-    result = run_python("2 + 2")
-    assert "4" in result
-
-
 def test_create_agent_uses_correct_model():
-    """Test that create_agent uses the databricks-gpt-5-2 model."""
+    """PyMentor uses the databricks-gpt-5-2 model."""
     agent = create_agent()
     assert agent.model == "databricks-gpt-5-2"
 
 
 def test_create_code_review_mentor_uses_correct_model():
-    """Test that create_code_review_mentor uses the databricks-gpt-5-2 model."""
+    """CodeReviewMentor uses the databricks-gpt-5-2 model."""
     mentor = create_code_review_mentor()
     assert mentor.model == "databricks-gpt-5-2"
 
 
 def test_create_agent_has_instructions():
-    """Test that create_agent returns an agent with instructions."""
+    """PyMentor has teaching-oriented instructions."""
     agent = create_agent()
-    assert agent.instructions is not None
-    assert len(agent.instructions) > 0
-    # Check for PyMentor-specific content
+    assert agent.instructions and len(agent.instructions) > 0
     instructions_lower = agent.instructions.lower()
     assert "pymentor" in instructions_lower or "python" in instructions_lower
+
+
+def test_init_mcp_server_targets_system_ai_uc_functions():
+    """The default MCP server targets the system.ai UC functions (incl. python_exec)."""
+    server = asyncio.run(init_mcp_server(_fake_workspace_client()))
+    assert server is not None
+    # Sanity: the server is named for the system.ai UC-function MCP surface.
+    assert "system.ai" in server.name.lower()
+
+
+def _fake_workspace_client():
+    class _Fake:
+        config = type("C", (), {"host": "https://wc.cloud.databricks.com"})()
+
+    return _Fake()

@@ -29,6 +29,14 @@ resources:
           experiment:
             experiment_id: ""
             permission: 'CAN_MANAGE'
+        # Grants the app EXECUTE on Databricks's built-in Unity Catalog function
+        # system.ai.python_exec, exposed to the agent as an MCP tool. This is PyMentor's
+        # code interpreter — the agent runs learner code natively in Databricks.
+        - name: 'python-exec'
+          uc_securable:
+            securable_full_name: 'system.ai.python_exec'
+            securable_type: 'FUNCTION'
+            permission: 'EXECUTE'
 
 targets:
   dev:

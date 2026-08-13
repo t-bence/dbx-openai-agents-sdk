@@ -7,22 +7,21 @@ This template demonstrates a **teaching agent** that helps beginners learn Pytho
 **PyMentor** is a production-ready demo agent that showcases key patterns for building Databricks agents:
 
 - **Persona & Instructions**: A warm, Socratic teaching style that guides learners
-- **Code Interpreter Tool**: Safe, sandboxed Python code execution via `run_python()`
+- **Native Code Interpreter**: Python execution via Databricks's built-in
+  `system.ai.python_exec` UC function, exposed through the Databricks MCP
 - **Subagent Handoff**: Delegates code reviews to a specialized `CodeReviewMentor` agent
-- **Guardrails**: Blocks dangerous imports and enforces execution timeouts
 - **Evaluation Dataset**: Python-teaching scenarios for quality assessment
 - **Unit Tests & CI**: Comprehensive test coverage with automated quality gates
 
 ## Key Features
 
-### 🔒 Safe Code Execution
+### 🔒 Native Code Execution
 
-The `run_python()` tool provides a **sandboxed code interpreter** that:
-- Executes Python code with a restricted set of safe built-in functions
-- Blocks dangerous imports (`os`, `sys`, `subprocess`, `socket`, etc.)
-- Enforces a timeout (default 5s) to prevent infinite loops
-- Captures stdout and returns results or error messages
-- Never executes code in the server's process namespace
+PyMentor runs learner code with Databricks's **Unity Catalog `system.ai.python_exec`**
+function, exposed as an MCP tool via the `system.ai` UC-function MCP server
+(`/api/2.0/mcp/functions/system/ai`). No local sandbox is re-implemented — execution
+happens natively in Databricks under the app's service principal (granted `EXECUTE`
+in `databricks.yml`).
 
 ### 👥 Subagent Handoff
 
@@ -40,16 +39,18 @@ When learners ask for code review, PyMentor hands off to **CodeReviewMentor**, a
 
 ## Running Locally
 
-The agent works **without requiring a live Databricks workspace connection** for basic testing:
+The unit tests and agent construction run **without a live Databricks connection**
+(the MCP server that provides `system.ai.python_exec` is connected only at request time).
+Running the full agent against real data requires a Databricks workspace + auth:
 
 ```bash
 # Install dependencies
 uv sync
 
-# Run tests
+# Run tests (no Databricks needed)
 uv run pytest
 
-# Start the agent server
+# Start the agent server (needs Databricks auth for the code-interpreter MCP)
 uv run start-app
 ```
 

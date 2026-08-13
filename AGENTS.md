@@ -6,24 +6,24 @@ This template showcases **PyMentor**, a production-ready demo agent that teaches
 
 **Key Features:**
 - **Persona**: Warm, Socratic teaching style with clear instructions
-- **Code Interpreter**: `run_python()` tool that safely executes Python code in a sandbox
-  - Whitelisted safe built-in functions only
-  - Blocks dangerous imports (os, sys, subprocess, socket, etc.)
-  - Timeout (default 5s) to prevent infinite loops
-  - Never executes in server's process namespace
+- **Native Code Interpreter**: `system.ai.python_exec` (Databricks Unity Catalog function)
+  exposed via the `system.ai` UC-function MCP server (`/api/2.0/mcp/functions/system/ai`)
+  - No local sandbox — execution runs natively in Databricks
+  - App is granted `EXECUTE` on the function in `databricks.yml`
 - **Subagent Handoff**: `CodeReviewMentor` subagent provides constructive code reviews
-- **Guardrails**: Security restrictions on code execution
 - **Evaluation**: Python-teaching test cases in `evaluate_agent.py`
-- **Tests**: Comprehensive unit tests in `tests/` directory
+- **Tests**: Unit tests in `tests/` (agent construction + utils; no live Databricks needed)
 - **CI Quality Gates**: Automated ruff, mypy, and pytest checks
 
-**Files Modified:**
-- `agent_server/agent.py` — PyMentor agent with `run_python` tool and CodeReviewMentor handoff
+**Files:**
+- `agent_server/agent.py` — PyMentor agent; connects the `system.ai` MCP server at request time
 - `agent_server/evaluate_agent.py` — Python-teaching evaluation scenarios
-- `tests/` — Unit tests for agent, tools, and utils
+- `databricks.yml` — grants `EXECUTE` on `system.ai.python_exec` to the app
+- `tests/` — Unit tests for agent construction and utils
 - `.github/workflows/ci.yml` — CI pipeline with quality gates
 
-The agent works locally without requiring Databricks workspace access for basic testing. See README.md for usage examples.
+Unit tests run locally without Databricks access; the live agent needs a Databricks
+workspace + auth. See README.md for usage examples.
 
 ## MANDATORY First Actions
 
