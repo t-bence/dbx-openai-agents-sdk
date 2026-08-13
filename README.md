@@ -55,13 +55,21 @@ uv run pytest
 uv run start-app
 ```
 
-Query the agent at http://localhost:8000 or via API:
+Open the **minimal single-page chat UI** at **http://localhost:8000/**. It's served
+directly by the agent server (`frontend/index.html`), so there is no separate frontend,
+npm, or Node setup. The page posts to `/invocations` (the OpenAI Responses API surface).
+
+Query the agent via API too:
 
 ```bash
 curl -X POST http://localhost:8000/invocations \
   -H "Content-Type: application/json" \
   -d '{ "input": [{ "role": "user", "content": "Teach me about while loops" }] }'
 ```
+
+> **Editing PyMentor's prompt**: the agent's persona/instructions live in the plain-text
+> file `agent_server/pymentor_prompt.txt` — edit that to change how the agent teaches.
+> It is loaded by `agent_server/agent.py` at startup.
 
 The agent in this template implements the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses) interface. The agent code includes commented-out examples showing how to connect to [Databricks MCP servers](https://docs.databricks.com/aws/en/generative-ai/agent-framework/agent-tool) (including the built-in code interpreter, Vector Search, Genie, and UC functions). You can customize agent code and test it via the API or UI.
 
