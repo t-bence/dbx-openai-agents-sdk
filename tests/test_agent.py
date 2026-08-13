@@ -7,7 +7,7 @@ python_exec) is connected only at request time, not at import/construction.
 
 import asyncio
 
-from agent_server.agent import create_agent, create_code_review_mentor, init_mcp_server
+from agent_server.agent import create_agent, init_mcp_server
 
 
 def test_create_agent_returns_agent_with_correct_name():
@@ -29,39 +29,16 @@ def test_create_agent_accepts_mcp_servers():
     assert agent.mcp_servers is not None
 
 
-def test_create_agent_has_code_review_handoff():
-    """create_agent includes the CodeReviewMentor handoff."""
+def test_create_agent_has_no_handoffs():
+    """PyMentor is a single agent — no subagent handoffs (per project decision)."""
     agent = create_agent()
-    assert agent.handoffs is not None
-    assert len(agent.handoffs) > 0
-    handoff_names = [handoff.name for handoff in agent.handoffs]
-    assert "CodeReviewMentor" in handoff_names
-
-
-def test_create_code_review_mentor_returns_agent():
-    """create_code_review_mentor returns an agent."""
-    mentor = create_code_review_mentor()
-    assert mentor.name == "CodeReviewMentor"
-
-
-def test_create_code_review_mentor_has_instructions():
-    """CodeReviewMentor has review/feedback-oriented instructions."""
-    mentor = create_code_review_mentor()
-    assert mentor.instructions and len(mentor.instructions) > 0
-    instructions_lower = mentor.instructions.lower()
-    assert "review" in instructions_lower or "feedback" in instructions_lower
+    assert not agent.handoffs
 
 
 def test_create_agent_uses_correct_model():
     """PyMentor uses the databricks-gpt-5-2 model."""
     agent = create_agent()
     assert agent.model == "databricks-gpt-5-2"
-
-
-def test_create_code_review_mentor_uses_correct_model():
-    """CodeReviewMentor uses the databricks-gpt-5-2 model."""
-    mentor = create_code_review_mentor()
-    assert mentor.model == "databricks-gpt-5-2"
 
 
 def test_create_agent_has_instructions():

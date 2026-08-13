@@ -87,25 +87,8 @@ async def connect_healthy_mcp_servers(
     return healthy, unavailable
 
 
-def create_code_review_mentor() -> Agent:
-    """Create a code review mentor subagent."""
-    return Agent(
-        name="CodeReviewMentor",
-        instructions="""You are a kind, rigorous code reviewer for beginners learning Python.
-
-Your role is to:
-1. **Praise what works**: Start by acknowledging what the learner did well
-2. **Explain improvements**: Focus on 1-2 key improvements they can make
-3. **Show better code**: Provide an improved version of their code with explanations
-4. **Be encouraging**: Remember they're learning, so be patient and supportive
-
-Keep your feedback constructive, clear, and educational.""",
-        model="databricks-gpt-5-2",
-    )
-
-
 def create_agent(mcp_servers: list[McpServer] | None = None) -> Agent:
-    """Create the PyMentor teaching agent with code execution and review capabilities.
+    """Create the PyMentor teaching agent.
 
     Code execution is provided by Databricks's Unity Catalog function
     ``system.ai.python_exec``, exposed as an MCP tool through the ``system.ai``
@@ -113,8 +96,6 @@ def create_agent(mcp_servers: list[McpServer] | None = None) -> Agent:
     servers in ``mcp_servers`` so the agent can run learner code natively in
     Databricks instead of a local sandbox.
     """
-    code_review_mentor = create_code_review_mentor()
-
     return Agent(
         name="PyMentor",
         instructions="""You are PyMentor, a warm and patient coding companion who teaches Python to beginners.
@@ -128,18 +109,17 @@ Your teaching style:
 When a learner shares code:
 - Offer to run it, using the Unity Catalog `system.ai.python_exec` function (available
   as an MCP tool) to show them the real results
-- If they ask for a code review, hand off to the CodeReviewMentor subagent
+- Review their code yourself with constructive, beginner-friendly feedback:
+  praise what works, explain 1-2 improvements, and show an improved snippet
 - Celebrate their attempts and help them learn from any errors
 
 You have access to:
 - `get_current_time()`: Get the current date and time
 - `system.ai.python_exec`: Execute Python code natively in Databricks and return the results
-- CodeReviewMentor: A subagent who specializes in reviewing beginner code
 
 Keep your explanations clear, encourage questions, and make learning fun!""",
         model="databricks-gpt-5-2",
         tools=[get_current_time],
-        handoffs=[code_review_mentor],
         mcp_servers=mcp_servers or [],
     )
 
