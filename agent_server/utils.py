@@ -1,11 +1,13 @@
 import logging
-from typing import AsyncGenerator, AsyncIterator, Optional
+from collections.abc import AsyncGenerator, AsyncIterator
 from uuid import uuid4
 
 from agents.result import StreamEvent
 from databricks.sdk import WorkspaceClient
 from mlflow.genai.agent_server import get_request_headers
 from mlflow.types.responses import ResponsesAgentRequest, ResponsesAgentStreamEvent
+
+logger = logging.getLogger(__name__)
 
 
 def get_session_id(request: ResponsesAgentRequest) -> str | None:
@@ -16,12 +18,12 @@ def get_session_id(request: ResponsesAgentRequest) -> str | None:
     return None
 
 
-def get_databricks_host(workspace_client: WorkspaceClient | None = None) -> Optional[str]:
+def get_databricks_host(workspace_client: WorkspaceClient | None = None) -> str | None:
     workspace_client = workspace_client or WorkspaceClient()
     try:
         return workspace_client.config.host
-    except Exception as e:
-        logging.exception(f"Error getting databricks host from env: {e}")
+    except Exception:
+        logger.exception("Error getting databricks host from env")
         return None
 
 
@@ -51,9 +53,11 @@ async def process_agent_stream_events(
                 event_data["item"]["id"] = curr_item_id
             elif event_data.get("item_id") is not None:
                 event_data["item_id"] = curr_item_id
-            yield event_data
+            # SDK unions output the event as dict[str, Any]; the SDK accepts it.
+            yield event_data  # type: ignore[misc]
         elif event.type == "run_item_stream_event" and event.item.type == "tool_call_output_item":
-            yield ResponsesAgentStreamEvent(
+            # SDK item accepts the streamed event's input item.
+            yield ResponsesAgentStreamEvent(  # type: ignore[call-arg]
                 type="response.output_item.done",
                 item=event.item.to_input_item(),
             )

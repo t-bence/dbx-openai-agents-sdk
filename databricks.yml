@@ -2,6 +2,13 @@ bundle:
   name: agent_openai_agents_sdk
 
 resources:
+  # The MLflow experiment for tracing is owned by the bundle: `databricks bundle
+  # deploy` creates it and the app references its generated id below, so no manual
+  # experiment setup (and no quickstart step) is needed.
+  experiments:
+    agent_openai_agents_sdk_experiment:
+      name: /Users/${workspace.current_user.userName}/${bundle.name}-${bundle.target}
+
   apps:
     agent_openai_agents_sdk:
       name: "agent-openai-agents-sdk"
@@ -27,8 +34,16 @@ resources:
       resources:
         - name: 'experiment'
           experiment:
-            experiment_id: ""
+            experiment_id: "${resources.experiments.agent_openai_agents_sdk_experiment.id}"
             permission: 'CAN_MANAGE'
+        # Grants the app EXECUTE on Databricks's built-in Unity Catalog function
+        # system.ai.python_exec, exposed to the agent as an MCP tool. This is PyMentor's
+        # code interpreter — the agent runs learner code natively in Databricks.
+        - name: 'python-exec'
+          uc_securable:
+            securable_full_name: 'system.ai.python_exec'
+            securable_type: 'FUNCTION'
+            permission: 'EXECUTE'
 
 targets:
   dev:

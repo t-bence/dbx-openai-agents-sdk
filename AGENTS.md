@@ -1,5 +1,30 @@
 # Agent Development Guide
 
+## PyMentor: The Demo Teaching Agent
+
+This template showcases **PyMentor**, a production-ready demo agent that teaches Python to beginners. PyMentor demonstrates key patterns for building Databricks agents:
+
+**Key Features:**
+- **Persona**: Warm, Socratic teaching style with clear instructions
+- **Native Code Interpreter**: `system.ai.python_exec` (Databricks Unity Catalog function)
+  exposed via the `system.ai` UC-function MCP server (`/api/2.0/mcp/functions/system/ai`)
+  - No local sandbox — execution runs natively in Databricks
+  - App is granted `EXECUTE` on the function in `databricks.yml`
+- **Single Agent**: one agent, clear persona; code review is folded into its instructions
+- **Evaluation**: Python-teaching test cases in `evaluate_agent.py`
+- **Tests**: Unit tests in `tests/` (agent construction + utils; no live Databricks needed)
+- **CI Quality Gates**: Automated ruff, mypy, and pytest checks
+
+**Files:**
+- `agent_server/agent.py` — PyMentor agent; connects the `system.ai` MCP server at request time
+- `agent_server/evaluate_agent.py` — Python-teaching evaluation scenarios
+- `databricks.yml` — grants `EXECUTE` on `system.ai.python_exec` to the app
+- `tests/` — Unit tests for agent construction and utils
+- `.github/workflows/ci.yml` — CI pipeline with quality gates
+
+Unit tests run locally without Databricks access; the live agent needs a Databricks
+workspace + auth. See README.md for usage examples.
+
 ## MANDATORY First Actions
 
 **Ask the user interactively:**
